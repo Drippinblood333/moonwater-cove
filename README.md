@@ -12,7 +12,7 @@ WebAudio. Made for the make.fun bounty "Make the best fishing game"
 
 ## The game
 
-Three spots, twelve species, one harbour ledger. Reed Lake at dawn, the
+Three spots, eighteen species, one harbour ledger. Reed Lake at dawn, the
 Coral Shallows at noon (opens after 5 catches) and the Moonlit Deep at
 night (14 catches), each with its own fish, palette and mood. The hour
 turns as you cast — dawn and dusk bite best, night and mist hide the
@@ -22,16 +22,26 @@ rarest fish — and weather (clear, breeze, rain, mist) changes the odds.
   release to throw. Power picks the Shallows, Mid-water or The Deep, and
   each depth holds different species.
 - **Read the bite** — small bobber dips are nibbles; striking early spooks
-  the fish. Strike on the plunge and the `!`.
+  the fish. Strike on the plunge and the `!` — within a blink for a
+  ⚡ perfect hook worth +25%, and keep landing fish to build a 🔥 streak
+  bonus of +10% a fish (a lost fish breaks it).
 - **Fight the tension** — hold to reel, ease off when the bar runs red or
   strain snaps the line. Surges are telegraphed with an arrow: lean A/D
   against the run while the fish leaps and thrashes on the line.
 - **A ledger that counts** — every catch is weighed, measured, priced and
   logged beside the water, with the day's coins, weight, quests and gear
   always on screen.
-- **Quests, shop, field guide** — three daily quests, four upgrade tracks
-  (rod, line, lure, waders) that are felt on the next fish, and a guide of
-  all twelve species from Amber Perch to the Aurora Leviathan.
+- **Bait that bends the odds** — worms are endless; 🦐 shrimp draws rare
+  fish, ✨ glow grubs wake epic-and-better fish in deep or dark water, and
+  🌽 golden corn makes common fish fetch 35% more. One piece per cast,
+  swapped with `Q` or a click in the ledger, restocked at the bait counter.
+- **Quests, shop, field guide** — three daily quests (seven kinds, from
+  weight to perfect strikes), four upgrade tracks (rod, line, lure,
+  waders) felt on the next fish, and a guide of all eighteen species from
+  Amber Perch to the Starfall Ray.
+- **The harbour wall** — nine achievements with coin rewards and lifetime
+  records (heaviest fish, best streak, perfect hooks, tide treasures —
+  the hook sometimes brings up a purse or a bait tin instead of a fish).
 - **Settle the day** — end the day for its graded settlement, then start
   tomorrow with fresh quests; coins, gear and the guide carry over.
 - Pause, mute, help, restart, keyboard + mouse + touch, and a
@@ -41,8 +51,9 @@ rarest fish — and weather (clear, breeze, rain, mist) changes the odds.
 
 - Aim: mouse or `A`/`D` — Hold/release `Space` or mouse: cast, then reel
 - `Space`/click on the `!`: hook the fish — Lean: `A`/`D` against a run
-- Spots: `1` `2` `3` — Shop: `B` — Field guide: `L` — End day: `E`
-- Pause: `P` — Restart cast: `R` — Mute: `M` — Help: `H`
+- Spots: `1` `2` `3` — Bait: `Q` — Shop: `B` — Field guide: `L`
+- Harbour wall: `T` — End day: `E` — Pause: `P` — Reel in: `R`
+- Mute: `M` — Help: `H`
 
 ## Run it
 

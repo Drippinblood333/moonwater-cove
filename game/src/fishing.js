@@ -1,7 +1,7 @@
 // Moonwater Cove — the fishing itself: charging a cast, reading nibbles
 // from a real bite, and the tension fight that lands (or loses) the fish.
-import { SPECIES, SPOTS, PHASES, WEATHERS, VIEW, ZONE_X, ZONE_NAMES } from './data.js';
-import { recordCatch, advanceClock } from './state.js';
+import { SPECIES, SPOTS, PHASES, WEATHERS, BAITS, VIEW, ZONE_X, ZONE_NAMES } from './data.js';
+import { recordCatch, advanceClock, checkAchievements } from './state.js';
 import { sfx } from './audio.js';
 
 export const ROD_TIP = { x: 196, y: 252 };
@@ -41,17 +41,22 @@ export function zoneForX(x) {
   return best;
 }
 
-// Weighted species roll: spot pool, landing depth, hour, weather, lure.
+export const baitOf = (state) => BAITS.find((b) => b.id === state.bait) ?? BAITS[0];
+
+// Weighted species roll: spot pool, landing depth, hour, weather, lure, bait.
 export function rollSpecies(state, zone) {
   const phase = PHASES[state.phase];
   const weather = WEATHERS[state.weather];
+  const bait = baitOf(state);
   const pool = SPECIES.filter((s) => s.spot === state.spot);
   const weights = pool.map((s) => {
     let w = [100, 55, 26, 9, 3.2][s.rarity];
     if (s.zone === zone) w *= 3.4;
     else if (Math.abs(s.zone - zone) === 1) w *= 0.55;
     else w *= 0.12;
-    if (s.rarity >= 2) w *= phase.rare * weather.rare * (1 + state.gear.lure * 0.18);
+    if (s.rarity >= 2) w *= phase.rare * weather.rare * (1 + state.gear.lure * 0.18) * bait.rareMul;
+    if (bait.id === 'grub' && s.rarity >= 3 && (zone === 2 || state.phase === 4)) w *= 2.6;
+    if (bait.id === 'corn' && s.rarity <= 1) w *= 1.9;
     return w;
   });
   let roll = state.rng() * weights.reduce((a, b) => a + b, 0);
@@ -67,8 +72,8 @@ export function rollFish(state, zone) {
   const skew = Math.pow(state.rng(), 1.35); // most fish modest, few huge
   const kg = Math.round((species.kg[0] + skew * (species.kg[1] - species.kg[0])) * 10) / 10;
   const cm = Math.round(14 + Math.pow(kg, 0.42) * 26 + state.rng() * 4);
-  const value = Math.max(3, Math.round(kg * species.value * (0.9 + state.rng() * 0.35)));
-  return { species, kg, cm, value, zone, isNew: false };
+  const value = Math.max(3, Math.round(kg * species.value * (0.9 + state.rng() * 0.35) * baitOf(state).valueMul));
+  return { species, kg, cm, value, zone, isNew: false, perfect: false, bonus: 0, treasure: null };
 }
 
 export function startCharge(state) {
@@ -80,6 +85,11 @@ export function startCharge(state) {
 
 export function releaseCast(state) {
   if (state.mode !== 'charging') return;
+  // One piece of bait per cast; an empty pouch falls back to worms.
+  if (state.bait !== 'worm') {
+    if ((state.baitStock[state.bait] ?? 0) > 0) state.baitStock[state.bait]--;
+    else { state.bait = 'worm'; say(state, 'Out of that bait — back to honest worms. Restock in the shop (B).'); }
+  }
   const targetX = 250 + state.power * 690; // power decides the landing depth
   const flight = 0.85;
   state.bobber = {
@@ -96,7 +106,7 @@ export function releaseCast(state) {
 function scheduleBite(state) {
   const phase = PHASES[state.phase];
   const weather = WEATHERS[state.weather];
-  const rate = phase.bite * weather.bite * (1 + state.gear.lure * 0.07);
+  const rate = phase.bite * weather.bite * (1 + state.gear.lure * 0.07) * baitOf(state).biteMul;
   state.biteTimer = (2.2 + state.rng() * 4.6) / rate;
   state.nibbleTimer = 0.9 + state.rng() * 1.4;
   const sp = rollSpecies(state, state.bobber.zone);
@@ -110,6 +120,14 @@ function scheduleBite(state) {
 
 export function hookFish(state) {
   const fish = rollFish(state, state.bobber.zone);
+  // A strike inside the first blink of the bite is a perfect hook:
+  // worth +25% on the fish and counted toward quests and the harbour wall.
+  fish.perfect = state.t - (state.biteStartT ?? -9) <= 0.3;
+  if (fish.perfect) {
+    state.perfectHooks++;
+    spawnSparkles(state, state.bobber.x, VIEW.waterY - 30, '#ffe98a', 26);
+    state.floaters.push({ x: state.bobber.x, y: VIEW.waterY - 84, text: '⚡ PERFECT HOOK +25%', age: 0, color: '#ffe98a' });
+  }
   state.hooked = fish;
   const fight = fish.species.fight;
   state.reel = {
@@ -129,7 +147,28 @@ export function hookFish(state) {
 
 function landFish(state) {
   const fish = state.hooked;
+  // Landing streak: every fish in a row adds +10% (cap +50%); a lost fish
+  // breaks it. Perfect hooks add their own +25% on top.
+  state.streak++;
+  state.bestStreak = Math.max(state.bestStreak, state.streak);
+  const streakBonus = Math.min(0.5, Math.max(0, state.streak - 1) * 0.1);
+  fish.bonus = Math.round(fish.value * (streakBonus + (fish.perfect ? 0.25 : 0)));
+  fish.value += fish.bonus;
+  // Now and then the hook brings up the tide's lost property instead.
+  if (state.rng() < 0.07) {
+    state.treasures++;
+    if (state.rng() < 0.5) {
+      const coins = 40 + Math.round(state.rng() * 120);
+      fish.treasure = `🪙 a barnacled purse: +${coins} coins`;
+      state.coins += coins;
+    } else {
+      const bait = BAITS[1 + Math.floor(state.rng() * 3)];
+      state.baitStock[bait.id] = (state.baitStock[bait.id] ?? 0) + 2;
+      fish.treasure = `${bait.icon} a drifting bait tin: +2 ${bait.name}`;
+    }
+  }
   const payouts = recordCatch(state, fish);
+  checkAchievements(state);
   state.lastCatch = fish;
   state.mode = 'caught';
   sfx.catchFish(fish.species.rarity >= 2);
@@ -141,10 +180,18 @@ function landFish(state) {
     sfx.quest();
     state.floaters.push({ x: 430, y: 176, text: `Quest done +${q.reward}`, age: -0.4, color: '#7ad68a' });
   }
+  if (state.streak >= 2) {
+    state.floaters.push({ x: 430, y: 142, text: `🔥 streak ×${state.streak}`, age: -0.2, color: '#ff9a5a' });
+  }
+  for (const ach of state.newAchievements.splice(0)) {
+    sfx.quest();
+    state.floaters.push({ x: 486, y: 108, text: `${ach.icon} ${ach.name} +${ach.reward}`, age: -0.7, color: '#c48af2' });
+  }
   say(state, `Caught a ${fish.species.name}, ${fish.kg.toFixed(1)} kg — sold for ${fish.value} coins.`);
 }
 
 function loseFish(state, snapped) {
+  state.streak = 0;
   state.mode = 'escaped';
   state.escapeT = 1.6;
   if (snapped) { sfx.snap(); say(state, 'The line snapped! Ease off when the bar runs red.'); }
@@ -209,6 +256,7 @@ export function updateFishing(state, dt, input) {
     }
     if (state.biteTimer <= 0) {
       state.mode = 'bite';
+      state.biteStartT = state.t;
       state.biteWindow = 0.95 + state.gear.lure * 0.06;
       b.dip = 1;
       sfx.bite();
@@ -308,6 +356,15 @@ function updateReel(state, dt, input) {
 
   if (r.strain >= strainLimit) { loseFish(state, true); return; }
   if (r.distance <= 0) landFish(state);
+}
+
+export function cycleBait(state) {
+  const i = BAITS.findIndex((b) => b.id === state.bait);
+  const next = BAITS[(i + 1) % BAITS.length];
+  state.bait = next.id;
+  sfx.ui();
+  const stock = next.id === 'worm' ? 'endless' : `${state.baitStock[next.id] ?? 0} left`;
+  say(state, `Bait: ${next.icon} ${next.name} (${stock}). ${next.blurb}`);
 }
 
 export function switchSpot(state, index) {

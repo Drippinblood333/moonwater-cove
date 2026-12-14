@@ -1,10 +1,10 @@
 // Moonwater Cove — boot, input and the frame loop. A complete fishing
 // day: aim, charge, cast, read the bite, fight the tension, land the
 // fish, fill the ledger, upgrade gear, settle the day.
-import { VIEW, GEAR, gearCost } from './data.js';
+import { VIEW, GEAR, BAITS, gearCost } from './data.js';
 import { createState, startNextDay } from './state.js';
 import {
-  pressAction, releaseAction, updateFishing, switchSpot, say,
+  pressAction, releaseAction, updateFishing, switchSpot, cycleBait, say,
 } from './fishing.js';
 import { drawScene } from './render.js';
 import {
@@ -51,6 +51,21 @@ function handleButton(id) {
   if (id.startsWith('spot:')) switchSpot(state, Number(id.slice(5)));
   else if (id === 'shop') { state.overlay = 'shop'; sfx.ui(); }
   else if (id === 'log') { state.overlay = 'log'; sfx.ui(); }
+  else if (id === 'trophies') { state.overlay = 'trophies'; sfx.ui(); }
+  else if (id.startsWith('bait:')) {
+    const bait = BAITS.find((b) => b.id === id.slice(5));
+    state.bait = bait.id;
+    sfx.ui();
+    say(state, `Bait: ${bait.icon} ${bait.name}. ${bait.blurb}`);
+  } else if (id.startsWith('buybait:')) {
+    const bait = BAITS.find((b) => b.id === id.slice(8));
+    if (state.coins < bait.cost) { sfx.denied(); return; }
+    state.coins -= bait.cost;
+    state.baitStock[bait.id] = (state.baitStock[bait.id] ?? 0) + bait.pack;
+    state.bait = bait.id;
+    sfx.coin();
+    say(state, `${bait.icon} ${bait.name} ×${bait.pack} in the pouch — and on the hook.`);
+  }
   else if (id === 'help') { state.overlay = 'help'; sfx.ui(); }
   else if (id === 'pause') { state.overlay = 'pause'; sfx.ui(); }
   else if (id === 'mute') { state.muted = !state.muted; setMuted(state); }
@@ -106,6 +121,8 @@ addEventListener('keydown', (ev) => {
   else if (code === 'Digit1') switchSpot(state, 0);
   else if (code === 'Digit2') switchSpot(state, 1);
   else if (code === 'Digit3') switchSpot(state, 2);
+  else if (code === 'KeyQ' && !state.overlay) cycleBait(state);
+  else if (code === 'KeyT') state.overlay = state.overlay === 'trophies' ? null : 'trophies';
   else if (code === 'KeyB') state.overlay = state.overlay === 'shop' ? null : 'shop';
   else if (code === 'KeyL' || code === 'Tab') { ev.preventDefault(); state.overlay = state.overlay === 'log' ? null : 'log'; }
   else if (code === 'KeyH') state.overlay = state.overlay === 'help' ? null : 'help';

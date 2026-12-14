@@ -1,5 +1,5 @@
-// Moonwater Cove — the cove itself: three fishing spots, the twelve fish
-// that live in them, the day's weather and hours, gear and quests.
+// Moonwater Cove — the cove itself: three fishing spots, the eighteen fish
+// that live in them, the day's weather and hours, gear, bait and quests.
 // Everything here is original data; the art in fish-art.js paints it.
 
 export const VIEW = { w: 1280, h: 720, sceneW: 972, waterY: 392, dockX: 118 };
@@ -63,6 +63,59 @@ export const SPECIES = [
   { id: 'aurora-leviathan', name: 'Aurora Leviathan', spot: 2, zone: 2, rarity: 4, kg: [6, 16], value: 160, fight: 5,
     colors: ['#2e8a7a', '#c8f8e0', '#1d5a6e', '#b48ae8'], pattern: 'glow', shape: 'leviathan',
     note: 'Green fire along its back. The cove\'s oldest rumour, true.' },
+  { id: 'dusk-minnow', name: 'Dusk Minnow', spot: 0, zone: 0, rarity: 1, kg: [0.1, 0.5], value: 46, fight: 1,
+    colors: ['#8a6ad6', '#e8dcff', '#5a3aa8', '#ffb45a'], pattern: 'stripes', shape: 'perch',
+    note: 'Only surfaces in the last orange minute of the day.' },
+  { id: 'ember-trout', name: 'Ember Trout', spot: 0, zone: 1, rarity: 3, kg: [0.9, 3.8], value: 74, fight: 4,
+    colors: ['#d65a2e', '#ffd9ae', '#8a2e1d', '#ffc94a'], pattern: 'spots', shape: 'pike',
+    note: 'Coal-orange flanks. Fights like it is still on fire.' },
+  { id: 'cobalt-damsel', name: 'Cobalt Damsel', spot: 1, zone: 0, rarity: 1, kg: [0.2, 0.8], value: 58, fight: 2,
+    colors: ['#2e6ae8', '#cfe4ff', '#1d3a8a', '#4ad6ff'], pattern: 'stripes', shape: 'perch',
+    note: 'A living sapphire that guards one particular coral head.' },
+  { id: 'sunspike-marlin', name: 'Sunspike Marlin', spot: 1, zone: 2, rarity: 3, kg: [3.5, 11], value: 88, fight: 5,
+    colors: ['#e8b13a', '#fff3d0', '#b87a1d', '#2e7ab8'], pattern: 'stripes', shape: 'sturgeon',
+    note: 'A spear of noon sunlight. Hold on with both hands.' },
+  { id: 'velvet-catfish', name: 'Velvet Catfish', spot: 2, zone: 1, rarity: 2, kg: [1.8, 7.2], value: 44, fight: 4,
+    colors: ['#4a3a6e', '#b8a8e8', '#2a1d47', '#e8dcff'], pattern: 'patches', shape: 'eel',
+    note: 'Whiskers like rigging, patience like a stone.' },
+  { id: 'starfall-ray', name: 'Starfall Ray', spot: 2, zone: 2, rarity: 4, kg: [4, 13], value: 210, fight: 5,
+    colors: ['#1d2a6e', '#a8c8ff', '#0d1638', '#ffe98a'], pattern: 'glow', shape: 'leviathan',
+    note: 'A piece of night sky that fell in and learned to swim.' },
+];
+
+// Bait: one piece is spent per cast (worms are endless). Each bait bends
+// the odds a different way; buy packs in the shop, swap with Q or a click.
+export const BAITS = [
+  { id: 'worm', name: 'Worm', icon: '🪱', cost: 0, pack: 0, rareMul: 1, biteMul: 1, valueMul: 1,
+    blurb: 'Honest, endless, unremarkable.' },
+  { id: 'shrimp', name: 'Shrimp', icon: '🦐', cost: 45, pack: 5, rareMul: 1.8, biteMul: 1.25, valueMul: 1,
+    blurb: 'Rare fish notice. Bites come quicker.' },
+  { id: 'grub', name: 'Glow Grub', icon: '✨', cost: 70, pack: 5, rareMul: 1.3, biteMul: 0.95, valueMul: 1,
+    blurb: 'Epic-and-better fish hunt the glow, deep or dark.' },
+  { id: 'corn', name: 'Golden Corn', icon: '🌽', cost: 35, pack: 5, rareMul: 0.8, biteMul: 1.1, valueMul: 1.35,
+    blurb: 'Common fish queue up — and fetch 35% more.' },
+];
+
+// Harbour-wall achievements: one-time coin rewards, checked on every catch.
+export const ACHIEVEMENTS = [
+  { id: 'first', icon: '🎣', name: 'First Cast', text: 'Land your first fish', reward: 25,
+    check: (s) => s.totalCatches >= 1 },
+  { id: 'ten', icon: '🧺', name: 'Full Creel', text: 'Land 10 fish in total', reward: 60,
+    check: (s) => s.totalCatches >= 10 },
+  { id: 'fifty', icon: '⚓', name: 'Harbour Regular', text: 'Land 50 fish in total', reward: 200,
+    check: (s) => s.totalCatches >= 50 },
+  { id: 'heavy', icon: '⚖', name: 'Heavyweight', text: 'Land a fish of 5 kg or more', reward: 90,
+    check: (s) => s.heaviestKg >= 5 },
+  { id: 'legend', icon: '👑', name: 'Legend Landed', text: 'Land a Legendary fish', reward: 250,
+    check: (s) => s.legendaries >= 1 },
+  { id: 'perfect5', icon: '⚡', name: 'Quick Hands', text: 'Hook 5 fish with a perfect strike', reward: 120,
+    check: (s) => s.perfectHooks >= 5 },
+  { id: 'streak5', icon: '🔥', name: 'On Fire', text: 'Reach a 5-fish landing streak', reward: 120,
+    check: (s) => s.bestStreak >= 5 },
+  { id: 'treasure', icon: '🪙', name: 'Tide Treasure', text: 'Haul up something that is not a fish', reward: 80,
+    check: (s) => s.treasures >= 1 },
+  { id: 'guide', icon: '📖', name: 'The Whole Cove', text: 'Discover all 18 species', reward: 500,
+    check: (s) => Object.keys(s.collection).length >= 18 },
 ];
 
 export const RARITY = [
@@ -111,6 +164,8 @@ export const QUEST_TEMPLATES = [
   { kind: 'rare', text: (n) => `Land ${n} rare-or-better fish`, amounts: [1, 2, 3], reward: (n) => n * 55 },
   { kind: 'zones', text: (n) => `Catch from ${n} different depths`, amounts: [2, 3], reward: () => 70 },
   { kind: 'coins', text: (n) => `Earn ${n} coins from fish`, amounts: [150, 300, 500], reward: (n) => Math.round(n * 0.25) },
+  { kind: 'perfect', text: (n) => `Hook ${n} fish with a perfect strike`, amounts: [1, 2, 3], reward: (n) => n * 45 },
+  { kind: 'streak', text: (n) => `Reach a ${n}-fish landing streak`, amounts: [3, 4, 5], reward: (n) => n * 30 },
 ];
 
 export const ZONE_NAMES = ['Shallows', 'Mid-water', 'The Deep'];

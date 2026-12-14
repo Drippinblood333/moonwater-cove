@@ -1,6 +1,6 @@
 // Moonwater Cove — game state: the angler's day, purse, collection,
 // quests and gear, plus the seeded random source every roll draws from.
-import { SPECIES, QUEST_TEMPLATES, WEATHERS } from './data.js';
+import { SPECIES, QUEST_TEMPLATES, WEATHERS, ACHIEVEMENTS } from './data.js';
 
 export function makeRng(seed) {
   let a = seed >>> 0 || 1;
@@ -30,6 +30,9 @@ export function createState(seed = 7) {
     log: [],                // recent catches, newest first
     collection: {},         // speciesId -> {count,bestKg}
     gear: { rod: 0, line: 0, lure: 0, boots: 0 },
+    bait: 'worm', baitStock: { shrimp: 3, grub: 2, corn: 3 },
+    streak: 0, bestStreak: 0, perfectHooks: 0, treasures: 0,
+    heaviestKg: 0, legendaries: 0, achievements: {}, newAchievements: [],
     quests: [], particles: [], ripples: [], floaters: [],
     muted: false, buttons: [], status: '',
   };
@@ -55,6 +58,21 @@ export function questProgress(state, quest) {
   return quest.progress;
 }
 
+// Unlock any achievements the state now satisfies; pays their coins and
+// queues them for the floater banner. Returns the newly unlocked list.
+export function checkAchievements(state) {
+  const fresh = [];
+  for (const ach of ACHIEVEMENTS) {
+    if (!state.achievements[ach.id] && ach.check(state)) {
+      state.achievements[ach.id] = true;
+      state.coins += ach.reward;
+      fresh.push(ach);
+    }
+  }
+  if (fresh.length) state.newAchievements.push(...fresh);
+  return fresh;
+}
+
 // Record a landed fish: purse, collection, quests. Returns quest payouts.
 export function recordCatch(state, fish) {
   const prev = state.collection[fish.species.id];
@@ -67,6 +85,8 @@ export function recordCatch(state, fish) {
   state.totalCatches++; state.totalKg += fish.kg; state.totalEarned += fish.value;
   state.dayCatches++; state.dayKg += fish.kg; state.dayEarned += fish.value;
   state.dayZones.add(fish.zone);
+  state.heaviestKg = Math.max(state.heaviestKg, fish.kg);
+  if (fish.species.rarity >= 4) state.legendaries++;
   if (!state.dayBest || fish.kg > state.dayBest.kg) state.dayBest = fish;
   state.log.unshift({ ...fish, day: state.day });
   if (state.log.length > 30) state.log.length = 30;
@@ -78,12 +98,15 @@ export function recordCatch(state, fish) {
     if (q.kind === 'weight') q.progress = Math.round((q.progress + fish.kg) * 10) / 10;
     if (q.kind === 'rare' && fish.species.rarity >= 2) q.progress++;
     if (q.kind === 'coins') q.progress += fish.value;
+    if (q.kind === 'perfect' && fish.perfect) q.progress++;
+    if (q.kind === 'streak') q.progress = Math.max(q.progress, state.streak);
     if (questProgress(state, q) >= q.amount) {
       q.done = true;
       state.coins += q.reward;
       payouts.push(q);
     }
   }
+  checkAchievements(state);
   return payouts;
 }
 

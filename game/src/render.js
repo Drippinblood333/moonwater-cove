@@ -372,21 +372,64 @@ function drawLineAndBobber(ctx, state, tip) {
 
 function drawAmbientFish(ctx, state) {
   // Un-hooked shadows cruising the spot's species, so the water feels alive.
-  const pool = [0, 1, 2, 3].map((i) => state.spot * 4 + i);
-  for (let i = 0; i < 4; i++) {
-    const sp = pool[i];
+  const pool = SPECIES.filter((s) => s.spot === state.spot);
+  for (let i = 0; i < 5; i++) {
+    const sp = pool[(i * 2 + 1) % pool.length];
     const speed = 16 + i * 7;
     const span = 760;
     const raw = ((state.t * speed + i * 260) % (span * 2));
     const x = 240 + (raw < span ? raw : span * 2 - raw);
     const flip = raw >= span;
-    const y = VIEW.waterY + 96 + i * 52 + Math.sin(state.t * 0.9 + i * 2) * 12;
-    drawFish(ctx, { ...ambientSpecies(sp) }, x, y, 62 + i * 14, {
-      flip, wag: state.t * 6 + i * 2, alpha: 0.34,
+    const y = VIEW.waterY + 84 + i * 44 + Math.sin(state.t * 0.9 + i * 2) * 12;
+    drawFish(ctx, sp, x, y, 56 + i * 13 + sp.rarity * 9, {
+      flip, wag: state.t * 6 + i * 2, alpha: 0.3 + sp.rarity * 0.05,
     });
   }
 }
-function ambientSpecies(index) { return SPECIES[index % SPECIES.length]; }
+
+// Living air and light: birds at dawn/dusk, fireflies after dark, and
+// sun/moon glints crawling on the water surface.
+function drawAmbientLife(ctx, state) {
+  if (state.phase === 0 || state.phase === 3) {
+    ctx.strokeStyle = 'rgba(20,34,48,0.75)';
+    ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const x = ((state.t * (14 + i * 3) + i * 230) % 1100) - 60;
+      const y = 96 + i * 26 + Math.sin(state.t * 1.3 + i * 2) * 9;
+      const flap = Math.sin(state.t * 7 + i * 1.7) * 5;
+      ctx.beginPath();
+      ctx.moveTo(x - 11, y + flap);
+      ctx.quadraticCurveTo(x, y - 4, x, y);
+      ctx.quadraticCurveTo(x, y - 4, x + 11, y + flap);
+      ctx.stroke();
+    }
+  }
+  if (state.phase === 4 || state.weather === 3) {
+    for (let i = 0; i < 26; i++) {
+      const x = 60 + seeded(i + 7100) * 880 + Math.sin(state.t * 0.7 + i * 2.4) * 22;
+      const y = 250 + seeded(i + 7300) * 210 + Math.cos(state.t * 0.9 + i * 1.9) * 14;
+      const glow = 0.35 + 0.65 * Math.abs(Math.sin(state.t * 1.6 + i * 2.7));
+      ctx.fillStyle = `rgba(255,238,150,${0.75 * glow})`;
+      ctx.beginPath(); ctx.arc(x, y, 2.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgba(255,238,150,${0.16 * glow})`;
+      ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // glints: short bright dashes drifting on the surface band
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 42; i++) {
+    const x = (seeded(i + 8100) * 980 + state.t * (6 + (i % 5) * 3)) % 980;
+    const y = VIEW.waterY + 10 + seeded(i + 8300) * 120;
+    const tw = 0.25 + 0.75 * Math.abs(Math.sin(state.t * 2.2 + i * 3.1));
+    ctx.strokeStyle = state.phase === 4
+      ? `rgba(200,225,255,${0.4 * tw})` : `rgba(255,240,200,${0.45 * tw})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 12 + (i % 4) * 6, y);
+    ctx.stroke();
+  }
+}
 
 function drawShadowAndHooked(ctx, state) {
   if ((state.mode === 'waiting' || state.mode === 'bite') && state.shadow) {
@@ -474,6 +517,7 @@ export function drawScene(ctx, state) {
   drawSky(ctx, state, spot);
   drawHills(ctx, spot);
   drawWater(ctx, state, spot);
+  drawAmbientLife(ctx, state);
   drawAmbientFish(ctx, state);
   drawShadowAndHooked(ctx, state);
   drawReeds(ctx, state, spot);

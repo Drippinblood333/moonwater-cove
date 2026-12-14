@@ -1,7 +1,7 @@
 // Moonwater Cove — interface: the harbour ledger panel (catch log, quests,
 // gear, day's worth), spot tabs, cast/tension meters, and the overlays
 // for the field guide, tackle shop, help, pause and day settlement.
-import { SPOTS, SPECIES, RARITY, PHASES, WEATHERS, GEAR, gearCost, VIEW } from './data.js';
+import { SPOTS, SPECIES, RARITY, PHASES, WEATHERS, GEAR, BAITS, ACHIEVEMENTS, gearCost, VIEW } from './data.js';
 import { questProgress, dayGrade, discoveredCount } from './state.js';
 import { drawFish } from './fish-art.js';
 import { roundRect, text } from './render.js';
@@ -59,7 +59,7 @@ export function drawLedgerPanel(ctx, state) {
   text(ctx, 'coins', px + 14, 100, 13, DIM, 'left', 700);
   text(ctx, `🎣 ${state.dayCatches} caught`, px + 112, 66, 16, INK, 'left', 800);
   text(ctx, `⚖ ${state.dayKg.toFixed(1)} kg · +${state.dayEarned} 🪙`, px + 112, 90, 14, DIM, 'left', 700);
-  text(ctx, `📖 ${discoveredCount(state)}/12 species`, px + 112, 110, 14, DIM, 'left', 700);
+  text(ctx, `📖 ${discoveredCount(state)}/${SPECIES.length} species${state.streak >= 2 ? ` · 🔥 ×${state.streak}` : ''}`, px + 112, 110, 14, state.streak >= 2 ? '#ff9a5a' : DIM, 'left', 700);
 
   // quests
   text(ctx, "TODAY'S QUESTS", px, 146, 14, DIM, 'left', 900);
@@ -78,13 +78,13 @@ export function drawLedgerPanel(ctx, state) {
   });
 
   // catch log
-  const logY = 300;
+  const logY = 296;
   text(ctx, 'CATCH LOG', px, logY, 14, DIM, 'left', 900);
   if (!state.log.length) {
     text(ctx, 'Nothing yet — the first cast is yours.', px, logY + 26, 14, DIM, 'left', 600);
   }
-  state.log.slice(0, 5).forEach((entry, i) => {
-    const y = logY + 26 + i * 37;
+  state.log.slice(0, 4).forEach((entry, i) => {
+    const y = logY + 26 + i * 36;
     ctx.fillStyle = i === 0 ? 'rgba(255,217,74,0.13)' : 'rgba(255,255,255,0.05)';
     roundRect(ctx, px, y - 16, pw, 33, 9); ctx.fill();
     drawFish(ctx, entry.species, px + 34, y + 1, entry.species.shape === 'puffer' ? 40 : entry.species.shape === 'seahorse' ? 34 : 52, { wag: state.t * 5 + i });
@@ -93,11 +93,27 @@ export function drawLedgerPanel(ctx, state) {
     text(ctx, `+${entry.value}🪙`, px + pw - 10, y + 1, 14.5, GOLD, 'right', 900);
   });
 
+  // bait strip: click (or Q) to swap; one piece is spent per cast
+  const baitY = 466;
+  text(ctx, 'BAIT — click / Q to swap', px, baitY, 14, DIM, 'left', 900);
+  BAITS.forEach((bait, i) => {
+    const bx = px + i * 69, by = baitY + 10;
+    const active = state.bait === bait.id;
+    const stock = bait.id === 'worm' ? '∞' : `${state.baitStock[bait.id] ?? 0}`;
+    ctx.fillStyle = active ? '#e0a83a' : 'rgba(255,255,255,0.07)';
+    roundRect(ctx, bx, by, 63, 40, 9); ctx.fill();
+    ctx.strokeStyle = active ? GOLD : 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.4; ctx.stroke();
+    text(ctx, `${bait.icon} ${stock}`, bx + 31, by + 15, 14.5, active ? '#33230a' : INK, 'center', 900);
+    text(ctx, bait.name.split(' ').pop(), bx + 31, by + 31, 10.5, active ? '#33230a' : DIM, 'center', 800);
+    state.buttons.push({ id: `bait:${bait.id}`, x: bx, y: by, w: 63, h: 40 });
+  });
+
   // gear strip
-  const gearY = 508;
+  const gearY = 530;
   text(ctx, 'GEAR', px, gearY, 14, DIM, 'left', 900);
   GEAR.forEach((gear, i) => {
-    const gy = gearY + 22 + i * 23;
+    const gy = gearY + 18 + i * 19;
     text(ctx, `${gear.icon} ${gear.name}`, px, gy, 13.5, INK, 'left', 800);
     text(ctx, gear.effect(state.gear[gear.id]), px + 92, gy, 11.5, DIM, 'left', 600);
     for (let lv = 0; lv < gear.max; lv++) {
@@ -110,9 +126,10 @@ export function drawLedgerPanel(ctx, state) {
   button(state, ctx, 'shop', px, 618, 84, 40, '🛒 Shop', { size: 14.5 });
   button(state, ctx, 'log', px + 92, 618, 84, 40, '📖 Guide', { size: 14.5 });
   button(state, ctx, 'endday', px + 184, 618, 84, 40, '🌙 End day', { size: 14.5, fill: '#5a4a8c' });
-  button(state, ctx, 'help', px, 666, 84, 36, '? Help', { size: 14 });
-  button(state, ctx, 'pause', px + 92, 666, 84, 36, '⏸ Pause', { size: 14 });
-  button(state, ctx, 'mute', px + 184, 666, 84, 36, state.muted ? '🔇 Muted' : '🔊 Sound', { size: 14 });
+  button(state, ctx, 'help', px, 666, 63, 36, '? Help', { size: 13 });
+  button(state, ctx, 'trophies', px + 69, 666, 63, 36, '🏆 Wall', { size: 13 });
+  button(state, ctx, 'pause', px + 138, 666, 63, 36, '⏸ Pause', { size: 13 });
+  button(state, ctx, 'mute', px + 207, 666, 61, 36, state.muted ? '🔇 Off' : '🔊 On', { size: 13 });
 }
 
 const PROMPTS = {
@@ -196,7 +213,8 @@ export function drawCatchCard(ctx, state) {
   const fish = state.lastCatch;
   const sp = fish.species;
   const rarity = RARITY[sp.rarity];
-  const w = 520, h = 330, x = (VIEW.sceneW - w) / 2, y = 128;
+  const extra = (fish.perfect || fish.bonus > 0 ? 1 : 0) + (fish.treasure ? 1 : 0);
+  const w = 520, h = 330 + extra * 26, x = (VIEW.sceneW - w) / 2, y = 118;
   ctx.fillStyle = 'rgba(5,18,28,0.55)';
   ctx.fillRect(0, 0, VIEW.sceneW, VIEW.h);
   const g = ctx.createLinearGradient(x, y, x, y + h);
@@ -217,6 +235,17 @@ export function drawCatchCard(ctx, state) {
   text(ctx, `⚖ ${fish.kg.toFixed(1)} kg    📏 ${fish.cm} cm    🪙 +${fish.value} coins`,
     x + w / 2, y + 282, 19, GOLD, 'center', 900);
   text(ctx, sp.note, x + w / 2, y + 308, 14, DIM, 'center', 600);
+  let ey = y + 334;
+  if (fish.perfect || fish.bonus > 0) {
+    const bits = [];
+    if (fish.perfect) bits.push('⚡ perfect hook');
+    if (state.streak >= 2) bits.push(`🔥 streak ×${state.streak}`);
+    text(ctx, `${bits.join(' · ')} — bonus +${fish.bonus} coins included`, x + w / 2, ey, 14.5, '#ffe98a', 'center', 800);
+    ey += 26;
+  }
+  if (fish.treasure) {
+    text(ctx, `Also on the hook: ${fish.treasure}`, x + w / 2, ey, 14.5, '#7ad68a', 'center', 800);
+  }
 }
 
 function overlayShell(ctx, title, subtitle) {
@@ -234,24 +263,24 @@ function overlayShell(ctx, title, subtitle) {
 }
 
 export function drawGuideOverlay(ctx, state) {
-  const { x, y } = overlayShell(ctx, '📖 Field Guide — the twelve of Moonwater Cove',
-    `${discoveredCount(state)} of 12 species landed · silhouettes are still rumours · Esc / L to close`);
+  const { x, y } = overlayShell(ctx, '📖 Field Guide — the eighteen of Moonwater Cove',
+    `${discoveredCount(state)} of ${SPECIES.length} species landed · silhouettes are still rumours · Esc / L to close`);
   SPECIES.forEach((sp, i) => {
-    const col = i % 4, row = Math.floor(i / 4);
-    const cx = x + 36 + col * 256, cy = y + 104 + row * 158;
+    const col = i % 6, row = Math.floor(i / 6);
+    const cx = x + 36 + col * 166, cy = y + 100 + row * 154;
     const got = state.collection[sp.id];
     ctx.fillStyle = got ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)';
-    roundRect(ctx, cx, cy, 240, 144, 14); ctx.fill();
+    roundRect(ctx, cx, cy, 156, 142, 14); ctx.fill();
     ctx.strokeStyle = got ? RARITY[sp.rarity].color : 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 1.8; ctx.stroke();
-    const flen = sp.shape === 'puffer' ? 104 : sp.shape === 'seahorse' ? 82 : 150;
-    if (got) drawFish(ctx, sp, cx + 120, cy + 52, flen, { wag: state.t * 5 + i });
-    else drawFish(ctx, sp, cx + 120, cy + 52, flen, { silhouette: true });
-    text(ctx, got ? sp.name : '???', cx + 120, cy + 102, 16.5, got ? INK : DIM, 'center', 900);
+    const flen = sp.shape === 'puffer' ? 84 : sp.shape === 'seahorse' ? 66 : 118;
+    if (got) drawFish(ctx, sp, cx + 78, cy + 48, flen, { wag: state.t * 5 + i });
+    else drawFish(ctx, sp, cx + 78, cy + 48, flen, { silhouette: true });
+    text(ctx, got ? sp.name : '???', cx + 78, cy + 96, 14, got ? INK : DIM, 'center', 900);
     text(ctx, got
-      ? `${RARITY[sp.rarity].stars} ${RARITY[sp.rarity].name} · best ${got.bestKg.toFixed(1)} kg · ×${got.count}`
-      : `${RARITY[sp.rarity].stars} · ${SPOTS[sp.spot].name} · ${['Shallows', 'Mid-water', 'The Deep'][sp.zone]}`,
-      cx + 120, cy + 124, 12.5, got ? RARITY[sp.rarity].color : DIM, 'center', 700);
+      ? `${RARITY[sp.rarity].stars} · best ${got.bestKg.toFixed(1)} kg · ×${got.count}`
+      : `${RARITY[sp.rarity].stars} · ${SPOTS[sp.spot].name.split(' ')[0]} · ${['Shallows', 'Mid-water', 'The Deep'][sp.zone]}`,
+      cx + 78, cy + 118, 11.5, got ? RARITY[sp.rarity].color : DIM, 'center', 700);
   });
   button(state, ctx, 'close', x + 1060 - 176, y + 24, 140, 42, 'Close (Esc)');
 }
@@ -260,12 +289,12 @@ export function drawShopOverlay(ctx, state) {
   const { x, y } = overlayShell(ctx, '🛒 Tackle Shop — gear that changes the cast',
     `You hold 🪙 ${state.coins} coins · every upgrade is felt on the next fish · Esc / B to close`);
   GEAR.forEach((gear, i) => {
-    const cx = x + 36 + (i % 2) * 508, cy = y + 118 + Math.floor(i / 2) * 196;
+    const cx = x + 36 + (i % 2) * 508, cy = y + 104 + Math.floor(i / 2) * 168;
     const level = state.gear[gear.id];
     const maxed = level >= gear.max;
     const cost = maxed ? null : gearCost(gear, level);
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    roundRect(ctx, cx, cy, 492, 176, 16); ctx.fill();
+    roundRect(ctx, cx, cy, 492, 154, 16); ctx.fill();
     text(ctx, `${gear.icon} ${gear.name}`, cx + 24, cy + 38, 24, INK, 'left', 900);
     for (let lv = 0; lv < gear.max; lv++) {
       ctx.fillStyle = lv < level ? GOLD : 'rgba(255,255,255,0.16)';
@@ -274,31 +303,67 @@ export function drawShopOverlay(ctx, state) {
     text(ctx, gear.blurb, cx + 24, cy + 74, 15.5, DIM, 'left', 600);
     text(ctx, `Now: ${gear.effect(level)}${maxed ? '' : `   →   Next: ${gear.effect(level + 1)}`}`,
       cx + 24, cy + 104, 15, '#7ad68a', 'left', 800);
-    button(state, ctx, `buy:${gear.id}`, cx + 24, cy + 122, 210, 42,
+    button(state, ctx, `buy:${gear.id}`, cx + 24, cy + 116, 210, 34,
       maxed ? '★ MAXED' : `Buy — 🪙 ${cost}`,
       { disabled: maxed || state.coins < cost, fill: '#b8860b', size: 16 });
     if (!maxed && state.coins < cost) {
-      text(ctx, `need ${cost - state.coins} more — land fish!`, cx + 250, cy + 144, 14, '#ff9a7a', 'left', 700);
+      text(ctx, `need ${cost - state.coins} more — land fish!`, cx + 250, cy + 134, 14, '#ff9a7a', 'left', 700);
     }
   });
+  // bait counter: packs of five, swapped with Q or a click in the ledger
+  const baitY = y + 452;
+  text(ctx, 'BAIT COUNTER — one piece per cast, swap with Q', x + 36, baitY, 15, GOLD, 'left', 900);
+  BAITS.slice(1).forEach((bait, i) => {
+    const cx = x + 36 + i * 338;
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    roundRect(ctx, cx, baitY + 14, 322, 96, 14); ctx.fill();
+    text(ctx, `${bait.icon} ${bait.name} · have ${state.baitStock[bait.id] ?? 0}`, cx + 18, baitY + 40, 17, INK, 'left', 900);
+    text(ctx, bait.blurb, cx + 18, baitY + 62, 12.5, DIM, 'left', 600);
+    button(state, ctx, `buybait:${bait.id}`, cx + 18, baitY + 72, 180, 32,
+      `Pack of ${bait.pack} — 🪙 ${bait.cost}`,
+      { disabled: state.coins < bait.cost, fill: '#1d6a52', size: 14.5 });
+  });
+  button(state, ctx, 'close', x + 1060 - 176, y + 24, 140, 42, 'Close (Esc)');
+}
+
+export function drawTrophiesOverlay(ctx, state) {
+  const done = ACHIEVEMENTS.filter((a) => state.achievements[a.id]).length;
+  const { x, y } = overlayShell(ctx, '🏆 The Harbour Wall — achievements & records',
+    `${done} of ${ACHIEVEMENTS.length} plaques hung · each pays coins once · Esc / T to close`);
+  ACHIEVEMENTS.forEach((ach, i) => {
+    const cx = x + 36 + (i % 3) * 338, cy = y + 104 + Math.floor(i / 3) * 122;
+    const got = state.achievements[ach.id];
+    ctx.fillStyle = got ? 'rgba(255,217,74,0.14)' : 'rgba(255,255,255,0.05)';
+    roundRect(ctx, cx, cy, 322, 108, 14); ctx.fill();
+    ctx.strokeStyle = got ? GOLD : 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 1.8; ctx.stroke();
+    text(ctx, got ? ach.icon : '🔒', cx + 34, cy + 44, 30, INK, 'center', 900);
+    text(ctx, ach.name, cx + 66, cy + 34, 17, got ? GOLD : INK, 'left', 900);
+    text(ctx, ach.text, cx + 66, cy + 58, 13, DIM, 'left', 600);
+    text(ctx, got ? '✓ hung on the wall' : `reward 🪙 ${ach.reward}`, cx + 66, cy + 82, 13,
+      got ? '#7ad68a' : DIM, 'left', 800);
+  });
+  text(ctx, `Records — heaviest ${state.heaviestKg.toFixed(1)} kg · best streak ×${state.bestStreak} · perfect hooks ${state.perfectHooks} · treasures ${state.treasures} · lifetime ${state.totalCatches} fish / ${state.totalKg.toFixed(1)} kg / ${state.totalEarned} coins`,
+    x + 36, y + 500, 15, INK, 'left', 700);
   button(state, ctx, 'close', x + 1060 - 176, y + 600 - 62, 140, 42, 'Close (Esc)');
 }
 
 export function drawHelpOverlay(ctx, state) {
   const { x, y } = overlayShell(ctx, '? How to fish Moonwater Cove',
-    'Three spots, twelve species, one ledger. Depth, hour and weather all matter.');
+    'Three spots, eighteen species, one ledger. Depth, hour, weather and bait all matter.');
   const lines = [
     ['1 · AIM', 'Mouse or A/D moves the gold ring. Shallows, Mid-water and The Deep hold different fish.'],
     ['2 · CAST', 'Hold Space (or mouse) to charge, release to throw. Power — not aim — picks the depth.'],
     ['3 · READ THE BITE', 'Small dips are nibbles: striking early spooks the fish. Strike on the plunge and the !'],
-    ['4 · FIGHT', 'Hold to reel. The tension bar must stay out of the red or strain snaps the line.'],
-    ['5 · LEAN', 'A surge is telegraphed with an arrow: ease off and lean A/D against the run.'],
+    ['4 · PERFECT HOOK', 'Strike within a blink of the ! for ⚡ +25% value. Landing streaks add +10% a fish.'],
+    ['5 · FIGHT & LEAN', 'Hold to reel, keep tension out of the red, lean A/D against a telegraphed run.'],
+    ['BAIT', 'Q swaps bait: 🦐 shrimp draws rare fish, ✨ glow grubs wake epics, 🌽 corn fattens prices.'],
     ['SPOTS', 'Keys 1/2/3. Coral Shallows opens at 5 catches, Moonlit Deep at 14 — rarer, heavier fish.'],
     ['HOUR & WEATHER', 'Dawn and dusk bite best; night and mist hide the rarest fish. Rain wakes everything.'],
-    ['LEDGER', 'B shop · L field guide · E end the day for its settlement · P pause · M mute · R new day.'],
+    ['LEDGER', 'B shop · L guide · T harbour wall · E end the day · P pause · M mute · R reel in.'],
   ];
   lines.forEach(([head, body], i) => {
-    const ly = y + 130 + i * 54;
+    const ly = y + 126 + i * 48;
     text(ctx, head, x + 40, ly, 16, GOLD, 'left', 900);
     text(ctx, body, x + 230, ly, 15.5, INK, 'left', 600);
   });
@@ -313,7 +378,7 @@ export function drawSettlementOverlay(ctx, state) {
     ['⚖ Total weight', `${state.dayKg.toFixed(1)} kg`],
     ['🪙 Earned from fish', `${state.dayEarned} coins`],
     ['🏆 Best of the day', state.dayBest ? `${state.dayBest.species.name} · ${state.dayBest.kg.toFixed(1)} kg` : '—'],
-    ['📖 Species known', `${discoveredCount(state)} / 12`],
+    ['📖 Species known', `${discoveredCount(state)} / ${SPECIES.length}`],
     ['👛 Purse now', `${state.coins} coins`],
   ];
   stats.forEach(([label, value], i) => {
@@ -345,6 +410,7 @@ export function drawPauseOverlay(ctx, state) {
 export function drawOverlay(ctx, state) {
   if (state.overlay === 'log') drawGuideOverlay(ctx, state);
   else if (state.overlay === 'shop') drawShopOverlay(ctx, state);
+  else if (state.overlay === 'trophies') drawTrophiesOverlay(ctx, state);
   else if (state.overlay === 'help') drawHelpOverlay(ctx, state);
   else if (state.overlay === 'settlement') drawSettlementOverlay(ctx, state);
   else if (state.overlay === 'pause') drawPauseOverlay(ctx, state);
